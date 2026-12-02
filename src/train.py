@@ -140,4 +140,3 @@ if __name__ == "__main__":
         train_bilstm(splits, args.seg, epochs=args.epochs or 8)
     elif args.model == "phobert":
         train_phobert(splits, args.seg, epochs=args.epochs or 3)
-        

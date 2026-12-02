@@ -91,3 +91,4 @@ class PhoBERTDataset(Dataset):
             "attention_mask": enc["attention_mask"].squeeze(0),
             "labels": torch.tensor(self.labels[idx], dtype=torch.long)
         }
+    

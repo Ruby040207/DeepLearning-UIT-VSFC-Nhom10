@@ -127,4 +127,3 @@ if __name__ == "__main__":
         eval_bilstm(splits, args.seg)
     elif args.model == "phobert":
         eval_phobert(splits, args.seg)
-        
