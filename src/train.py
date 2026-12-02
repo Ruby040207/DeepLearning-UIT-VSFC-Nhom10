@@ -1,0 +1,143 @@
+import os
+import json
+import argparse
+import joblib
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import f1_score, accuracy_score
+from transformers import AutoTokenizer
+from tqdm import tqdm
+
+from dataset import load_uit_vsfc, build_vocab, TextSequenceDataset, PhoBERTDataset
+from models import BiLSTMClassifier, get_phobert_model
+
+def train_baseline(splits, use_seg: bool):
+    os.makedirs("models", exist_ok=True)
+    suffix = "seg" if use_seg else "raw"
+    X_train, y_train = splits["train"]
+    X_val, y_val = splits["validation"]
+
+    vec = TfidfVectorizer(ngram_range=(1, 2), max_features=15000)
+    X_train_tfidf = vec.fit_transform(X_train)
+    X_val_tfidf = vec.transform(X_val)
+
+    clf = LogisticRegression(max_iter=1000, random_state=42)
+    clf.fit(X_train_tfidf, y_train)
+
+    preds = clf.predict(X_val_tfidf)
+    val_f1 = f1_score(y_val, preds, average="macro")
+    print(f"[Baseline-{suffix}] Val Accuracy: {accuracy_score(y_val, preds):.4f} | Val Macro-F1: {val_f1:.4f}")
+
+    joblib.dump({"vectorizer": vec, "model": clf}, f"models/baseline_{suffix}.joblib")
+
+def train_bilstm(splits, use_seg: bool, epochs: int = 8, batch_size: int = 64, lr: float = 1e-3):
+    os.makedirs("models", exist_ok=True)
+    suffix = "seg" if use_seg else "raw"
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    X_train, y_train = splits["train"]
+    X_val, y_val = splits["validation"]
+    vocab = build_vocab(X_train, min_freq=2)
+
+    with open(f"models/vocab_{suffix}.json", "w", encoding="utf-8") as f:
+        json.dump(vocab, f, ensure_ascii=False)
+
+    train_loader = DataLoader(TextSequenceDataset(X_train, y_train, vocab), batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(TextSequenceDataset(X_val, y_val, vocab), batch_size=batch_size)
+
+    model = BiLSTMClassifier(len(vocab)).to(device)
+    criterion = nn.CrossEntropyLoss()
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+    best_f1 = 0.0
+    for epoch in range(1, epochs + 1):
+        model.train()
+        total_loss = 0.0
+        for x_b, y_b in train_loader:
+            x_b, y_b = x_b.to(device), y_b.to(device)
+            optimizer.zero_grad()
+            loss = criterion(model(x_b), y_b)
+            loss.backward()
+            optimizer.step()
+            total_loss += loss.item()
+
+        model.eval()
+        all_preds, all_labels = [], []
+        with torch.no_grad():
+            for x_b, y_b in val_loader:
+                preds = model(x_b.to(device)).argmax(dim=1).cpu().tolist()
+                all_preds.extend(preds)
+                all_labels.extend(y_b.tolist())
+
+        val_f1 = f1_score(all_labels, all_preds, average="macro")
+        print(f"[BiLSTM-{suffix}] Epoch {epoch}/{epochs} | Loss: {total_loss/len(train_loader):.4f} | Val Macro-F1: {val_f1:.4f}")
+        if val_f1 > best_f1:
+            best_f1 = val_f1
+            torch.save(model.state_dict(), f"models/bilstm_{suffix}.pt")
+
+def train_phobert(splits, use_seg: bool, epochs: int = 3, batch_size: int = 16, lr: float = 2e-5):
+    os.makedirs("models", exist_ok=True)
+    suffix = "seg" if use_seg else "raw"
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model_name = "vinai/phobert-base-v2"
+
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    model = get_phobert_model(model_name).to(device)
+
+    train_loader = DataLoader(PhoBERTDataset(*splits["train"], tokenizer), batch_size=batch_size, shuffle=True)
+    val_loader = DataLoader(PhoBERTDataset(*splits["validation"], tokenizer), batch_size=batch_size)
+
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    best_f1 = 0.0
+    save_dir = f"models/phobert_{suffix}"
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        total_loss = 0.0
+        for batch in tqdm(train_loader, desc=f"Epoch {epoch}/{epochs}"):
+            optimizer.zero_grad()
+            outputs = model(
+                input_ids=batch["input_ids"].to(device),
+                attention_mask=batch["attention_mask"].to(device),
+                labels=batch["labels"].to(device)
+            )
+            outputs.loss.backward()
+            optimizer.step()
+            total_loss += outputs.loss.item()
+
+        model.eval()
+        all_preds, all_labels = [], []
+        with torch.no_grad():
+            for batch in val_loader:
+                logits = model(
+                    input_ids=batch["input_ids"].to(device),
+                    attention_mask=batch["attention_mask"].to(device)
+                ).logits
+                all_preds.extend(logits.argmax(dim=1).cpu().tolist())
+                all_labels.extend(batch["labels"].tolist())
+
+        val_f1 = f1_score(all_labels, all_preds, average="macro")
+        print(f"[PhoBERT-{suffix}] Epoch {epoch} | Loss: {total_loss/len(train_loader):.4f} | Val Macro-F1: {val_f1:.4f}")
+        if val_f1 > best_f1:
+            best_f1 = val_f1
+            model.save_pretrained(save_dir)
+            tokenizer.save_pretrained(save_dir)
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Huấn luyện mô hình phân tích cảm xúc UIT-VSFC")
+    parser.add_argument("--model", type=str, required=True, choices=["baseline", "bilstm", "phobert"])
+    parser.add_argument("--seg", action="store_true", help="Sử dụng tách từ tiếng Việt (pyvi)")
+    parser.add_argument("--epochs", type=int, default=None)
+    args = parser.parse_args()
+
+    splits = load_uit_vsfc(use_segmentation=args.seg)
+    if args.model == "baseline":
+        train_baseline(splits, args.seg)
+    elif args.model == "bilstm":
+        train_bilstm(splits, args.seg, epochs=args.epochs or 8)
+    elif args.model == "phobert":
+        train_phobert(splits, args.seg, epochs=args.epochs or 3)
+        

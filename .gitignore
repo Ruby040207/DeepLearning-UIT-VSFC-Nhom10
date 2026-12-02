@@ -1,0 +1,22 @@
+# Môi trường ảo & cache Python
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Trọng số mô hình dung lượng lớn (không đẩy lên GitHub)
+*.pt
+*.pth
+*.bin
+*.safetensors
+models/*
+!models/.gitkeep
+
+# Dữ liệu tải về cục bộ & file tạm
+*.csv
+!results/*.csv
+tmp/
+.DS_Store
