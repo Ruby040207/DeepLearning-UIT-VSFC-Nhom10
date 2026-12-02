@@ -15,7 +15,7 @@ __pycache__/
 models/*
 !models/.gitkeep
 
-# Dữ liệu tải về cục bộ & file tạm
+# Dữ liệu tải về cục bộ
 *.csv
 !results/*.csv
 tmp/
