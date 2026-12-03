@@ -80,14 +80,14 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
    - Biểu diễn văn bản bằng trọng số TF-IDF với `ngram_range=(1, 2)`, giới hạn từ điển `15.000` đặc trưng phổ biến nhất.
    - Phân loại đa lớp bằng hồi quy Logistic (`max_iter=1000`).
 
-2. **BiLSTM 2 tầng kết hợp Mean-Max Pooling (`02_bilstm.ipynb`):**
-   - Xây dựng từ điển từ tập huấn luyện (`min_freq=2`), lớp Embedding `100` chiều.
-   - Kiến trúc gồm 2 tầng **BiLSTM** (`hidden_dim=128`, `dropout=0.3`), tổng hợp chuỗi trạng thái ẩn bằng cách nối **Global Mean Pooling** và **Global Max Pooling** (vector đặc trưng `512` chiều) trước khi qua lớp phân loại tuyến tính.
+2. **BiLSTM 2 tầng kết hợp Masked Mean-Max Pooling (`02_bilstm.ipynb`):**
+   - Xây dựng từ điển từ tập huấn luyện (`min_freq=2`), ưu tiên nạp pre-trained **fastText tiếng Việt** (`cc.vi.300.vec.gz`, 300 chiều, có ghép trung bình vector âm tiết cho từ ghép tách bằng `_`) hoặc file **PhoW2V** cục bộ; dự phòng `TruncatedSVD` khi ngoại tuyến.
+   - Kiến trúc gồm 2 tầng **BiLSTM** (`hidden_dim=128`, `dropout=0.3`), che vị trí `<PAD>` bằng mask trước khi nối **Global Mean Pooling** và **Global Max Pooling** (`512` chiều) qua lớp phân loại tuyến tính.
    - Huấn luyện `8` epochs bằng thuật toán tối ưu Adam (`lr=1e-3`, `batch_size=64`, `max_len=64`).
 
 3. **Fine-tuning PhoBERT (`03_phobert.ipynb`):**
    - Sử dụng mô hình ngôn ngữ tiền huấn luyện chuyên biệt cho tiếng Việt `vinai/phobert-base-v2` (kiến trúc RoBERTa 12 tầng Encoder, hidden size `768`).
-   - Tinh chỉnh trên GPU NVIDIA T4 với `max_len=64`, `batch_size=16`, thuật toán AdamW (`lr=2e-5`, `weight_decay=0.01`) trong `3` epochs và tự động lưu checkpoint có chỉ số **Validation Macro-F1** cao nhất (đạt `0.8619` tại Epoch 2).
+   - Tinh chỉnh riêng cho biến thể **có tách từ** (`text_seg`) và **không tách từ** (`text_raw`) trên GPU NVIDIA T4 với `max_len=64`, `batch_size=16`, thuật toán AdamW (`lr=2e-5`, `weight_decay=0.01`) trong `3` epochs, lưu checkpoint & tokenizer có **Validation Macro-F1** cao nhất (bản `text_seg` đạt `0.8619` tại Epoch 2).
 
 ---
 
@@ -99,9 +99,10 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | TF-IDF + Logistic Regression | Không tách từ | 0.8904 | 0.6524 | 0.9065 | 0.1319 | 0.9190 |
 | TF-IDF + Logistic Regression | Có tách từ (`pyvi`) | 0.8913 | 0.6496 | 0.9087 | 0.1209 | 0.9193 |
-| BiLSTM (2 tầng + Pooling) | Không tách từ | 0.8860 | 0.7327 | 0.9023 | 0.3750 | 0.9206 |
+| BiLSTM (2 tầng + Pooling, SVD) | Không tách từ | 0.8860 | 0.7327 | 0.9023 | 0.3750 | 0.9206 |
+| BiLSTM (2 tầng + Pooling, fastText) | Có tách từ (`pyvi`) | *Chờ chạy lại* | *Chờ chạy lại* | *—* | *—* | *—* |
 | **PhoBERT (`phobert-base-v2`)** | **Có tách từ (`pyvi`)** | **0.9337** | **0.8132** | **0.9506** | **0.5385** | **0.9506** |
-| PhoBERT (`phobert-base-v2`) | Không tách từ | 0.9157 | 0.7871 | 0.9337 | 0.4925 | 0.9350 |
+| PhoBERT (train tách từ -> test thô) | Không tách từ | 0.9157 | 0.7871 | 0.9337 | 0.4925 | 0.9350 |
 | PhoBERT (`phobert-base-v2`) | Văn bản không dấu | 0.6794 | 0.5631 | 0.7551 | 0.3014 | 0.6329 |
 
 ### 5.2. Các phát hiện chính
@@ -119,7 +120,7 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
 
 ### 6.1. Cài đặt môi trường
 ```bash
-git clone [https://github.com/](https://github.com/)<username>/DeepLearning-UIT-VSFC-Nhom10.git
+git clone https://github.com/<username>/DeepLearning-UIT-VSFC-Nhom10.git
 cd DeepLearning-UIT-VSFC-Nhom10
 pip install -r requirements.txt
 ```
@@ -130,11 +131,11 @@ pip install -r requirements.txt
 python src/train.py --model baseline --seg
 python src/evaluate.py --model baseline --seg
 
-# 2. Huấn luyện & đánh giá BiLSTM (2 tầng)
-python src/train.py --model bilstm --seg --epochs 8
+# 2. Huấn luyện & đánh giá BiLSTM (mặc định tải pre-trained fastText tiếng Việt, có thể truyền --emb_path hoặc --emb_source svd|random)
+python src/train.py --model bilstm --seg --epochs 8 --emb_source fasttext
 python src/evaluate.py --model bilstm --seg
 
-# 3. Huấn luyện & đánh giá PhoBERT (khuyến nghị chạy trên GPU)
+# 3. Huấn luyện & đánh giá PhoBERT (khuyến nghị chạy trên GPU, thêm --teencode nếu muốn chuẩn hóa từ viết tắt)
 python src/train.py --model phobert --seg --epochs 3
 python src/evaluate.py --model phobert --seg
 ```
