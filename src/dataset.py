@@ -24,16 +24,23 @@ TEENCODE_DICT = {
     "th": "thầy", "đh": "đại học", "kt": "kiểm tra", "tl": "trả lời"
 }
 
+_TEENCODE_PATTERN = re.compile(
+    r"(?<!\w)(" + "|".join(re.escape(k) for k in sorted(TEENCODE_DICT, key=len, reverse=True)) + r")(?!\w)"
+)
+
 FASTTEXT_VI_URL = "https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.vi.300.vec.gz"
 
 
 def normalize_teencode(text: str) -> str:
-    words = text.lower().split()
-    return " ".join([TEENCODE_DICT.get(w, w) for w in words])
+    """Chuẩn hóa từ viết tắt/teencode theo ranh giới từ (giữ nguyên dấu câu liền kề)."""
+    return _TEENCODE_PATTERN.sub(lambda m: TEENCODE_DICT[m.group(0)], str(text).lower())
 
 
-def clean_text(text: str, use_segmentation: bool = True) -> str:
+def clean_text(text: str, use_segmentation: bool = True, apply_teencode: bool = False) -> str:
+    """Chuẩn hóa khoảng trắng, chữ thường và tùy chọn chuẩn hóa teencode / tách từ tiếng Việt."""
     text = str(text).lower().strip()
+    if apply_teencode:
+        text = normalize_teencode(text)
     text = re.sub(r"\s+", " ", text)
     if use_segmentation:
         text = ViTokenizer.tokenize(text)
@@ -47,7 +54,7 @@ def remove_accents(text: str) -> str:
     return "".join(c for c in text if unicodedata.category(c) != "Mn")
 
 
-def load_uit_vsfc(use_segmentation: bool = True):
+def load_uit_vsfc(use_segmentation: bool = True, apply_teencode: bool = False):
     """Tải bộ dữ liệu UIT-VSFC từ HuggingFace và tiền xử lý 3 tập train/validation/test."""
     try:
         ds = load_dataset("uitnlp/vietnamese_students_feedback", revision="refs/convert/parquet")
@@ -56,7 +63,10 @@ def load_uit_vsfc(use_segmentation: bool = True):
 
     splits = {}
     for split_name in ["train", "validation", "test"]:
-        texts = [clean_text(s, use_segmentation=use_segmentation) for s in ds[split_name]["sentence"]]
+        texts = [
+            clean_text(s, use_segmentation=use_segmentation, apply_teencode=apply_teencode)
+            for s in ds[split_name]["sentence"]
+        ]
         labels = [int(y) for y in ds[split_name]["sentiment"]]
         splits[split_name] = (texts, labels)
     return splits
@@ -196,7 +206,7 @@ class TextSequenceDataset(Dataset):
 
     def __getitem__(self, idx):
         tokens = str(self.texts[idx]).split()[: self.max_len]
-        ids = [self.vocab.get(t, self.vocab["<UNK>"]) for t in tokens]
+        ids = [self.vocab.get(t, self.vocab["<UNK>"]) for t in tokens] or [self.vocab["<UNK>"]]
         if len(ids) < self.max_len:
             ids += [self.vocab["<PAD>"]] * (self.max_len - len(ids))
         return torch.tensor(ids, dtype=torch.long), torch.tensor(self.labels[idx], dtype=torch.long)

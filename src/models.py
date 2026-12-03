@@ -37,8 +37,12 @@ class BiLSTMClassifier(nn.Module):
     def forward(self, x):
         emb = self.dropout(self.embedding(x))
         out, _ = self.lstm(emb)
-        mean_pool = torch.mean(out, dim=1)
-        max_pool, _ = torch.max(out, dim=1)
+
+        # Che các vị trí <PAD> (id = 0) để không làm sai lệch giá trị Mean và Max Pooling
+        mask = (x != 0).unsqueeze(-1).float()
+        mean_pool = (out * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-9)
+        max_pool = out.masked_fill(mask == 0, -1e9).max(dim=1)[0]
+
         feat = self.dropout(torch.cat([mean_pool, max_pool], dim=1))
         return self.fc(feat)
 

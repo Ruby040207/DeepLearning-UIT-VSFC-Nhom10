@@ -178,6 +178,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Huấn luyện mô hình phân tích cảm xúc UIT-VSFC")
     parser.add_argument("--model", type=str, required=True, choices=["baseline", "bilstm", "phobert"])
     parser.add_argument("--seg", action="store_true", help="Sử dụng tách từ tiếng Việt (pyvi)")
+    parser.add_argument("--teencode", action="store_true", help="Chuẩn hóa teencode trước khi tách từ/huấn luyện")
     parser.add_argument("--epochs", type=int, default=None)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -192,7 +193,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     set_seed(args.seed)
-    splits = load_uit_vsfc(use_segmentation=args.seg)
+    splits = load_uit_vsfc(use_segmentation=args.seg, apply_teencode=args.teencode)
     if args.model == "baseline":
         train_baseline(splits, args.seg, seed=args.seed)
     elif args.model == "bilstm":
