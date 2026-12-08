@@ -39,13 +39,15 @@ DeepLearning-UIT-VSFC-Nhom10/
 ├── notebooks/                  # Các notebook thử nghiệm, trực quan hóa & lưu kết quả chạy
 │   ├── 01_baseline.ipynb       # TF-IDF (N-gram 1-2) + Logistic Regression
 │   ├── 02_bilstm.ipynb         # Mạng BiLSTM 2 tầng + Mean-Max Pooling
-│   └── 03_phobert.ipynb        # Fine-tuning PhoBERT-base-v2 & phân tích lỗi
+│   ├── 03_phobert.ipynb        # Fine-tuning PhoBERT-base-v2 & phân tích lỗi
+│   └── 04_demo.ipynb           # Demo trực quan (Gradio) chạy tương tác trên Colab
 ├── src/                        # Mã nguồn Python dạng module (.py) hỗ trợ huấn luyện/đánh giá
 │   ├── __init__.py
 │   ├── dataset.py              # Tải dữ liệu UIT-VSFC, tách từ (pyvi), xóa dấu, Dataset/DataLoader
 │   ├── models.py               # Định nghĩa kiến trúc BiLSTMClassifier và PhoBERT
 │   ├── train.py                # Script huấn luyện mô hình qua giao diện dòng lệnh (CLI)
-│   └── evaluate.py             # Đánh giá tập Test, kiểm thử mở rộng & xuất Error Analysis
+│   ├── evaluate.py             # Đánh giá tập Test, kiểm thử mở rộng & xuất Error Analysis
+│   └── predict.py              # Script suy luận & demo dự đoán câu nhập tay qua CLI
 ├── results/                    # Lưu file phân tích lỗi và kết quả xuất ra
 ├── models/                     # Thư mục lưu trọng số huấn luyện (bỏ qua file nặng qua .gitignore)
 ├── .gitignore                  # Loại trừ môi trường ảo, cache và checkpoint dung lượng lớn
@@ -144,8 +146,17 @@ python src/train.py --model phobert --seg --epochs 3
 python src/evaluate.py --model phobert --seg
 ```
 
-### 6.3. Chạy tương tác qua Jupyter Notebook
-Mở tuần tự các file trong thư mục `notebooks/` (`01_baseline.ipynb`, `02_bilstm.ipynb`, `03_phobert.ipynb`) trên VS Code hoặc Google Colab để xem chi tiết biểu đồ và kết quả thực nghiệm.
+### 6.3. Chạy tương tác qua Jupyter Notebook & Demo cho giảng viên
+- Mở tuần tự các file trong thư mục `notebooks/` (`01_baseline.ipynb`, `02_bilstm.ipynb`, `03_phobert.ipynb`) trên VS Code hoặc Google Colab để xem chi tiết biểu đồ và kết quả thực nghiệm.
+- **Demo trực quan (Web UI Gradio trên Google Colab):** Mở `notebooks/04_demo.ipynb` trên Google Colab (khuyến nghị chọn GPU T4) và chạy toàn bộ các cell để nhập câu tiếng Việt trực tiếp, bật/tắt tách từ (`pyvi`), teencode, xóa dấu và so sánh nhãn + xác suất 3 lớp giữa các mô hình.
+- **Demo nhanh qua dòng lệnh (CLI):**
+```bash
+# Dự đoán 1 câu (thêm --auto_train_baseline nếu chưa có sẵn checkpoint trong models/)
+python src/predict.py --model baseline --seg --auto_train_baseline --text "thầy dạy hơi nhanh nhma vẫn ok, sv dễ hiểu" --teencode
+
+# Chế độ hỏi-đáp tương tác so sánh các mô hình hiện có trong models/
+python src/predict.py --model all --seg --teencode
+```
 
 ---
 
