@@ -80,14 +80,14 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
    - Biểu diễn văn bản bằng trọng số TF-IDF với `ngram_range=(1, 2)`, giới hạn từ điển `15.000` đặc trưng phổ biến nhất.
    - Phân loại đa lớp bằng hồi quy Logistic (`max_iter=1000`).
 
-2. **BiLSTM 2 tầng kết hợp Mean-Max Pooling (`02_bilstm.ipynb`):**
-   - Xây dựng từ điển từ tập huấn luyện (`min_freq=2`), lớp Embedding `100` chiều.
-   - Kiến trúc gồm 2 tầng **BiLSTM** (`hidden_dim=128`, `dropout=0.3`), tổng hợp chuỗi trạng thái ẩn bằng cách nối **Global Mean Pooling** và **Global Max Pooling** (vector đặc trưng `512` chiều) trước khi qua lớp phân loại tuyến tính.
+2. **BiLSTM 2 tầng kết hợp Masked Mean-Max Pooling (`02_bilstm.ipynb`):**
+   - Xây dựng từ điển từ tập huấn luyện (`min_freq=2`), ưu tiên nạp pre-trained **fastText tiếng Việt** (`cc.vi.300.vec.gz`, 300 chiều, có ghép trung bình vector âm tiết cho từ ghép tách bằng `_`) hoặc file **PhoW2V** cục bộ; dự phòng `TruncatedSVD` khi ngoại tuyến.
+   - Kiến trúc gồm 2 tầng **BiLSTM** (`hidden_dim=128`, `dropout=0.3`), che vị trí `<PAD>` bằng mask trước khi nối **Global Mean Pooling** và **Global Max Pooling** (`512` chiều) qua lớp phân loại tuyến tính.
    - Huấn luyện `8` epochs bằng thuật toán tối ưu Adam (`lr=1e-3`, `batch_size=64`, `max_len=64`).
 
 3. **Fine-tuning PhoBERT (`03_phobert.ipynb`):**
    - Sử dụng mô hình ngôn ngữ tiền huấn luyện chuyên biệt cho tiếng Việt `vinai/phobert-base-v2` (kiến trúc RoBERTa 12 tầng Encoder, hidden size `768`).
-   - Tinh chỉnh trên GPU NVIDIA T4 với `max_len=64`, `batch_size=16`, thuật toán AdamW (`lr=2e-5`, `weight_decay=0.01`) trong `3` epochs và tự động lưu checkpoint có chỉ số **Validation Macro-F1** cao nhất (đạt `0.8619` tại Epoch 2).
+   - Tinh chỉnh riêng cho biến thể **có tách từ** (`text_seg`) và **không tách từ** (`text_raw`) trên GPU với `max_len=64`, `batch_size=16`, thuật toán AdamW (`lr=2e-5`, `weight_decay=0.01`) trong `3` epochs, lưu checkpoint & tokenizer có **Validation Macro-F1** cao nhất (bản `text_seg` đạt `0.8619` tại Epoch 2, bản `text_raw` đạt `0.8457` tại Epoch 1).
 
 ---
 
@@ -99,17 +99,22 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | TF-IDF + Logistic Regression | Không tách từ | 0.8904 | 0.6524 | 0.9065 | 0.1319 | 0.9190 |
 | TF-IDF + Logistic Regression | Có tách từ (`pyvi`) | 0.8913 | 0.6496 | 0.9087 | 0.1209 | 0.9193 |
-| BiLSTM (2 tầng + Pooling) | Không tách từ | 0.8860 | 0.7327 | 0.9023 | 0.3750 | 0.9206 |
-| **PhoBERT (`phobert-base-v2`)** | **Có tách từ (`pyvi`)** | **0.9337** | **0.8132** | **0.9506** | **0.5385** | **0.9506** |
-| PhoBERT (`phobert-base-v2`) | Không tách từ | 0.9157 | 0.7871 | 0.9337 | 0.4925 | 0.9350 |
+| BiLSTM (2 tầng + Pooling, fastText) | Không tách từ | 0.9024 | 0.7667 | 0.9194 | 0.4585 | 0.9223 |
+| BiLSTM (2 tầng + Pooling, fastText) | Có tách từ (`pyvi`) | 0.8980 | 0.7497 | 0.9144 | 0.4125 | 0.9224 |
+| **PhoBERT (`phobert-base-v2`)** | **Fine-tune & Test có tách từ (`pyvi`)** | **0.9337** | **0.8132** | **0.9506** | **0.5385** | **0.9506** |
+| PhoBERT (`phobert-base-v2`) | Fine-tune & Test không tách từ | 0.9258 | 0.8082 | 0.9399 | 0.5382 | 0.9466 |
+| PhoBERT (train tách từ -> test thô) | Không tách từ | 0.9157 | 0.7871 | 0.9337 | 0.4925 | 0.9350 |
 | PhoBERT (`phobert-base-v2`) | Văn bản không dấu | 0.6794 | 0.5631 | 0.7551 | 0.3014 | 0.6329 |
 
 ### 5.2. Các phát hiện chính
-- **Bước nhảy vọt trên lớp thiểu số:** Mô hình Baseline gần như thất bại trên lớp *Trung tính* (F1 = `0.1319`). BiLSTM cải thiện F1 lớp này lên gấp gần 3 lần (`0.3750`), và PhoBERT đạt đỉnh **`0.5385`**, giúp **Macro-F1 tăng +16,08%** so với Baseline.
-- **Vai trò của tách từ tiếng Việt:** Với TF-IDF, tách từ không tạo khác biệt do cụm N-gram `(1, 2)` đã bao quát các cặp âm tiết. Ngược lại, với PhoBERT, đầu vào **có tách từ** giúp Accuracy tăng **+1,80%** và Macro-F1 tăng **+2,61%** do khớp với kho ngữ liệu tiền huấn luyện của mô hình.
+- **Tác động của pre-trained fastText & bước nhảy vọt trên lớp thiểu số:** Mô hình Baseline gần như thất bại trên lớp *Trung tính* (F1 = `0.1319`). BiLSTM sử dụng pre-trained **fastText (`cc.vi.300.vec.gz`)** cải thiện F1 lớp này lên gấp gần 3,5 lần (**`0.4585`** với không tách từ, tăng mạnh so với mức `0.3750` khi dùng SVD dự phòng), và PhoBERT đạt đỉnh **`0.5385`**, giúp **Macro-F1 tăng +16,08%** so với Baseline.
+- **Vai trò của tách từ tiếng Việt trên từng kiến trúc:**
+  - Với **TF-IDF**, tách từ không tạo khác biệt do cụm N-gram `(1, 2)` đã bao quát các cặp âm tiết.
+  - Với **BiLSTM + fastText**, đầu vào **không tách từ** (`0.9024` Acc / `0.7667` Macro-F1) đạt kết quả tốt hơn **có tách từ** (`0.8980` Acc / `0.7497` Macro-F1) vì bộ vector `cc.vi.300.vec.gz` chủ yếu ở mức âm tiết (khớp trực tiếp `1487/1535` từ khi không tách từ, so với `1008/2069` từ khớp trực tiếp và `1031` từ phải ghép trung bình âm tiết khi tách từ).
+  - Ngược lại, với **PhoBERT** (được tiền huấn luyện trên văn bản đã tách từ), ngay cả khi fine-tune riêng công bằng cho từng cấu hình, bản **có tách từ** vẫn vượt bản **không tách từ** (**+0,79%** Accuracy và **+0,50%** Macro-F1); nếu đem checkpoint tách từ đi test thẳng trên câu thô không tách từ thì Accuracy tụt mạnh hơn nữa (**-1,80%** xuống `0.9157`).
 - **Độ nhạy cảm với dấu thanh:** Khi loại bỏ dấu thanh tiếng Việt trên tập Test, Accuracy của PhoBERT giảm mạnh từ **93,37% xuống 67,94%**, khẳng định hệ thống dấu thanh mang thông tin ngữ nghĩa cốt lõi quyết định khả năng hiểu của mô hình.
 - **Xử lý Teencode và Hàm ý mỉa mai:**
-  - *"thầy dạy hơi nhanh nhma vẫn ok, sv dễ hiểu"* -> **Tích cực (99,40%)**
+  - *"thầy dạy hơi nhanh nhma vẫn ok, sv dễ hiểu"* -> **Tích cực (99,50%)** (sau khi sửa regex chuẩn hóa cả các từ viết tắt dính dấu câu như `ok,`)
   - *"Giảng viên dạy hay quá, hay đến mức cả lớp ngủ gật hết."* -> **Tiêu cực (98,11%)** — Cơ chế Self-Attention hai chiều bắt đúng sự tương phản ngữ nghĩa giữa hai vế câu thay vì bị đánh lừa bởi từ khóa tích cực.
 - **Phân tích lỗi (Error Analysis):** Các mẫu dự đoán sai tự tin nhất (`>99,4%`) chủ yếu đến từ hai nguyên nhân: (1) **Nhiễu nhãn gốc** trong bộ dữ liệu UIT-VSFC (câu khen rõ ràng nhưng bị gán nhầm nhãn *Tiêu cực* khi khảo sát) và (2) **Ranh giới mờ** giữa *Trung tính* và *Tích cực* ở các nhận xét khen nhẹ (*"thầy dạy ổn"*, *"nói dễ nghe"*).
 
@@ -119,7 +124,7 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
 
 ### 6.1. Cài đặt môi trường
 ```bash
-git clone [https://github.com/](https://github.com/)<username>/DeepLearning-UIT-VSFC-Nhom10.git
+git clone https://github.com/<username>/DeepLearning-UIT-VSFC-Nhom10.git
 cd DeepLearning-UIT-VSFC-Nhom10
 pip install -r requirements.txt
 ```
@@ -130,11 +135,11 @@ pip install -r requirements.txt
 python src/train.py --model baseline --seg
 python src/evaluate.py --model baseline --seg
 
-# 2. Huấn luyện & đánh giá BiLSTM (2 tầng)
-python src/train.py --model bilstm --seg --epochs 8
+# 2. Huấn luyện & đánh giá BiLSTM (mặc định tải pre-trained fastText tiếng Việt, có thể truyền --emb_path hoặc --emb_source svd|random)
+python src/train.py --model bilstm --seg --epochs 8 --emb_source fasttext
 python src/evaluate.py --model bilstm --seg
 
-# 3. Huấn luyện & đánh giá PhoBERT (khuyến nghị chạy trên GPU)
+# 3. Huấn luyện & đánh giá PhoBERT (khuyến nghị chạy trên GPU, thêm --teencode nếu muốn chuẩn hóa từ viết tắt)
 python src/train.py --model phobert --seg --epochs 3
 python src/evaluate.py --model phobert --seg
 ```
