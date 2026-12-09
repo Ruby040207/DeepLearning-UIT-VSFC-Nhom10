@@ -124,9 +124,9 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
 
 ## 6. Hướng dẫn cài đặt và chạy mã nguồn
 
-### 6.1. Cài đặt môi trường
+### 6.1. Cài đặt môi trường cục bộ (Local)
 ```bash
-git clone https://github.com/<username>/DeepLearning-UIT-VSFC-Nhom10.git
+git clone https://github.com/Ruby040207/DeepLearning-UIT-VSFC-Nhom10.git
 cd DeepLearning-UIT-VSFC-Nhom10
 pip install -r requirements.txt
 ```
@@ -146,10 +146,46 @@ python src/train.py --model phobert --seg --epochs 3
 python src/evaluate.py --model phobert --seg
 ```
 
-### 6.3. Chạy tương tác qua Jupyter Notebook & Demo cho giảng viên
-- Mở tuần tự các file trong thư mục `notebooks/` (`01_baseline.ipynb`, `02_bilstm.ipynb`, `03_phobert.ipynb`) trên VS Code hoặc Google Colab để xem chi tiết biểu đồ và kết quả thực nghiệm.
-- **Demo trực quan (Web UI Gradio trên Google Colab):** Mở `notebooks/04_demo.ipynb` trên Google Colab (khuyến nghị chọn GPU T4) và chạy toàn bộ các cell để nhập câu tiếng Việt trực tiếp, bật/tắt tách từ (`pyvi`), teencode, xóa dấu và so sánh nhãn + xác suất 3 lớp giữa các mô hình.
-- **Demo nhanh qua dòng lệnh (CLI):**
+### 6.3. Hướng dẫn chạy & Demo chi tiết trên Google Colab
+
+Để chạy thực nghiệm (`01`–`03`) hoặc bật giao diện Web Demo tương tác (`notebooks/04_demo.ipynb`) trên Google Colab, thực hiện đầy đủ các bước sau để tránh lỗi quyền truy cập (**Access**):
+
+#### Bước 1: Kiểm tra quyền truy cập GitHub (`Public` / `Private`)
+- **Khuyến nghị khi nộp bài hoặc demo:** Đặt kho lưu trữ GitHub ở chế độ **Public** (*Settings -> Danger Zone -> Change repository visibility -> Make public*) hoặc mời tài khoản giảng viên vào kho, khi đó Cell 1 trong notebook sẽ tự `git clone` thành công.
+- **Nếu vẫn giữ kho ở chế độ `Private`:** Vào Google Colab -> **Tệp (File) -> Tải sổ tay lên (Upload notebook)** -> chọn trực tiếp file `notebooks/04_demo.ipynb` từ máy (hoặc trong tab **GitHub** của Colab, tích chọn *Bao gồm các kho lưu trữ riêng tư*). Lưu ý rằng lệnh `git clone` công khai trong Cell 1 sẽ không clone được kho `Private` nếu không có token truy cập.
+
+#### Bước 2: Cấp quyền tải mô hình PhoBERT trên Hugging Face (bắt buộc)
+Mô hình `vinai/phobert-base-v2` được áp dụng cơ chế **Gated Repo** trên Hugging Face; nếu bỏ qua bước này sẽ gặp lỗi **`401 Unauthorized`** hoặc **`403 Client Error (GatedRepoError)`**:
+1. Đăng nhập tài khoản Hugging Face và truy cập trang mô hình: [vinai/phobert-base-v2](https://huggingface.co/vinai/phobert-base-v2) -> bấm **Agree and access repository** / **Ask for access** để xác nhận điều khoản sử dụng.
+2. Truy cập [Hugging Face Access Tokens](https://huggingface.co/settings/tokens) -> tạo token mới quyền **Read** (khuyến nghị chọn tab **Classic -> Read**), sau đó sao chép chuỗi token có dạng `hf_...`.
+3. **Cách lưu token an toàn trên Google Colab (Khuyên dùng):**
+   - Trên thanh công cụ bên trái Colab, bấm biểu tượng **Chìa khóa (`Secrets`)**.
+   - Chọn **Thêm khóa mới (`Add new secret`)** với Tên: `HF_TOKEN`, Giá trị: chuỗi `hf_...` vừa tạo.
+   - Bật công tắc **Quyền truy cập sổ tay (`Notebook access`)** cho `HF_TOKEN`.
+   - Cell 2 của `04_demo.ipynb` sẽ tự động đọc `HF_TOKEN` từ Colab Secrets để đăng nhập mà **không cần dán token vào mã nguồn**.
+   - *(Nếu tự chạy `from huggingface_hub import login` trong một cell thủ công, nhớ truyền chuỗi trong ngoặc kép `login(token="hf_...")` để tránh `NameError`, và xóa token trước khi lưu hoặc đẩy code lên GitHub).*
+
+#### Bước 3: Bật GPU T4 và chạy các cell Demo
+1. Vào menu **Thời gian chạy (Runtime) -> Thay đổi loại thời gian chạy (Change runtime type)** -> chọn **`T4 GPU`** -> **Lưu (Save)**.
+2. Chạy tuần tự 4 cell code trong `notebooks/04_demo.ipynb`:
+   - **Cell 1 (Cài môi trường & lấy mã nguồn):** Tự động clone repo và cài các gói cần thiết (`datasets`, `pyvi`, `transformers`, `gradio`, `scikit-learn`, `joblib`).
+   - **Cell 2 (Chuẩn bị mô hình):** Huấn luyện mô hình thật trên toàn bộ tập Train (`11.426` mẫu) và chọn checkpoint có Validation Macro-F1 cao nhất (`1.583` mẫu) của UIT-VSFC:
+     - `Baseline (TF-IDF + LR)`: ~3 giây.
+     - `PhoBERT (3 epochs trên GPU T4)`: ~2–3 phút (tự bỏ qua nếu chạy trên CPU).
+     - *Tùy chọn:* Đổi `TRAIN_BILSTM_IF_MISSING = True` nếu muốn huấn luyện và so sánh đủ cả 3 mô hình (thêm `BiLSTM + fastText`), hoặc điền đường dẫn thư mục trọng số đã lưu trên Google Drive vào `DRIVE_MODELS_DIR` để nạp ngay không cần train lại.
+   - **Cell 3 (Bảng kiểm thử mẫu):** Tự động chạy 6 tình huống mẫu (tích cực, trung tính, tiêu cực, teencode, câu mỉa mai, câu không dấu).
+   - **Cell 4 (Giao diện Web Demo Gradio):** Hiển thị giao diện trực tiếp bên dưới cell (và tạo link `*.gradio.live`), cho phép chọn mô hình hiển thị thanh xác suất, bật/tắt tách từ (`pyvi`), chuẩn hóa teencode, xóa dấu thanh và xem bảng so sánh giữa các mô hình.
+
+#### Bước 4: Xử lý nhanh các lỗi thường gặp
+| Lỗi / Hiện tượng | Nguyên nhân | Cách khắc phục |
+| :--- | :--- | :--- |
+| `401 Unauthorized` / `GatedRepoError` | Chưa đăng nhập token Hugging Face hoặc chưa đồng ý điều khoản tại `vinai/phobert-base-v2`. | Làm đủ 3 bước ở **Bước 2** (bấm *Agree/Ask for access* + lưu `HF_TOKEN` trong Colab Secrets). |
+| `403 Client Error: you are not in the authorized list` | Colab đang lưu token của tài khoản chưa xin quyền repo, hoặc cell `login()` chạy sau cell tải model. | Kiểm tra đã bấm đồng ý trên [vinai/phobert-base-v2](https://huggingface.co/vinai/phobert-base-v2), cập nhật lại `HF_TOKEN` và chạy lại từ Cell 2. |
+| `login()` không hiện ô nhập token | Colab đã lưu sẵn token cũ trong phiên làm việc. | Dùng `HF_TOKEN` trong Colab Secrets hoặc gọi `login(token="hf_...")` để ghi đè token mới. |
+| `NameError: name 'hf_...' is not defined` | Quên dấu ngoặc kép quanh chuỗi token khi gọi `login(token=...)`. | Sửa thành `login(token="hf_...")` (hoặc dùng Colab Secrets để không cần viết vào code). |
+| Câu chứa từ tục tĩu / tiếng lóng bị đoán sai | Lệch miền dữ liệu (*Out-of-Distribution*): tập UIT-VSFC lấy từ khảo sát chính thức nên hiếm từ tục tĩu; mô hình dễ bị kéo theo các từ xuất hiện nhiều trong câu khen (như *"thầy giảng"*). | Kiểm thử với các câu nhận xét đúng ngữ cảnh phản hồi học phần (khen, chê, góp ý trung tính, teencode học đường, câu mỉa mai). |
+
+### 6.4. Chạy Demo nhanh qua dòng lệnh (CLI)
 ```bash
 # Dự đoán 1 câu (thêm --auto_train_baseline nếu chưa có sẵn checkpoint trong models/)
 python src/predict.py --model baseline --seg --auto_train_baseline --text "thầy dạy hơi nhanh nhma vẫn ok, sv dễ hiểu" --teencode
