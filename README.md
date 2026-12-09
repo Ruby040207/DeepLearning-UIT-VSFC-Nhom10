@@ -97,26 +97,25 @@ Bộ dữ liệu **UIT-VSFC** (*Vietnamese Students' Feedback Corpus*) gồm **1
 
 | Mô hình | Tiền xử lý đầu vào | Accuracy | Macro-F1 | F1 Tiêu cực | F1 Trung tính | F1 Tích cực |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| TF-IDF + Logistic Regression | Không tách từ | 0.8904 | 0.6524 | 0.9065 | 0.1319 | 0.9190 |
+| TF-IDF + Logistic Regression | Không tách từ | 0.8901 | 0.6522 | 0.9061 | 0.1319 | 0.9187 |
 | TF-IDF + Logistic Regression | Có tách từ (`pyvi`) | 0.8913 | 0.6496 | 0.9087 | 0.1209 | 0.9193 |
 | BiLSTM (2 tầng + Pooling, fastText) | Không tách từ | 0.9024 | 0.7667 | 0.9194 | 0.4585 | 0.9223 |
 | BiLSTM (2 tầng + Pooling, fastText) | Có tách từ (`pyvi`) | 0.8980 | 0.7497 | 0.9144 | 0.4125 | 0.9224 |
-| **PhoBERT (`phobert-base-v2`)** | **Fine-tune & Test có tách từ (`pyvi`)** | **0.9337** | **0.8132** | **0.9506** | **0.5385** | **0.9506** |
-| PhoBERT (`phobert-base-v2`) | Fine-tune & Test không tách từ | 0.9258 | 0.8082 | 0.9399 | 0.5382 | 0.9466 |
-| PhoBERT (train tách từ -> test thô) | Không tách từ | 0.9157 | 0.7871 | 0.9337 | 0.4925 | 0.9350 |
-| PhoBERT (`phobert-base-v2`) | Văn bản không dấu | 0.6794 | 0.5631 | 0.7551 | 0.3014 | 0.6329 |
+| **PhoBERT (`phobert-base-v2`)** | **Fine-tune & Test có tách từ (`pyvi`)** | **0.9371** | **0.8256** | **0.9541** | **0.5693** | **0.9535** |
+| PhoBERT (`phobert-base-v2`) | Fine-tune & Test không tách từ | 0.9340 | 0.8226 | 0.9482 | 0.5663 | 0.9534 |
+| PhoBERT (`phobert-base-v2`) | Văn bản không dấu (bản tách từ) | 0.7890 | 0.6539 | 0.8085 | 0.2967 | 0.8566 |
 
 ### 5.2. Các phát hiện chính
-- **Tác động của pre-trained fastText & bước nhảy vọt trên lớp thiểu số:** Mô hình Baseline gần như thất bại trên lớp *Trung tính* (F1 = `0.1319`). BiLSTM sử dụng pre-trained **fastText (`cc.vi.300.vec.gz`)** cải thiện F1 lớp này lên gấp gần 3,5 lần (**`0.4585`** với không tách từ, tăng mạnh so với mức `0.3750` khi dùng SVD dự phòng), và PhoBERT đạt đỉnh **`0.5385`**, giúp **Macro-F1 tăng +16,08%** so với Baseline.
+- **Tác động của pre-trained fastText & bước nhảy vọt trên lớp thiểu số:** Mô hình Baseline gần như thất bại trên lớp *Trung tính* (F1 = `0.1319`). BiLSTM sử dụng pre-trained **fastText (`cc.vi.300.vec.gz`)** cải thiện F1 lớp này lên gấp gần 3,5 lần (**`0.4585`** với không tách từ), và PhoBERT đạt đỉnh **`0.5693`**, giúp **Macro-F1 tăng +17,34%** so với Baseline.
 - **Vai trò của tách từ tiếng Việt trên từng kiến trúc:**
   - Với **TF-IDF**, tách từ không tạo khác biệt do cụm N-gram `(1, 2)` đã bao quát các cặp âm tiết.
   - Với **BiLSTM + fastText**, đầu vào **không tách từ** (`0.9024` Acc / `0.7667` Macro-F1) đạt kết quả tốt hơn **có tách từ** (`0.8980` Acc / `0.7497` Macro-F1) vì bộ vector `cc.vi.300.vec.gz` chủ yếu ở mức âm tiết (khớp trực tiếp `1487/1535` từ khi không tách từ, so với `1008/2069` từ khớp trực tiếp và `1031` từ phải ghép trung bình âm tiết khi tách từ).
-  - Ngược lại, với **PhoBERT** (được tiền huấn luyện trên văn bản đã tách từ), ngay cả khi fine-tune riêng công bằng cho từng cấu hình, bản **có tách từ** vẫn vượt bản **không tách từ** (**+0,79%** Accuracy và **+0,50%** Macro-F1); nếu đem checkpoint tách từ đi test thẳng trên câu thô không tách từ thì Accuracy tụt mạnh hơn nữa (**-1,80%** xuống `0.9157`).
-- **Độ nhạy cảm với dấu thanh:** Khi loại bỏ dấu thanh tiếng Việt trên tập Test, Accuracy của PhoBERT giảm mạnh từ **93,37% xuống 67,94%**, khẳng định hệ thống dấu thanh mang thông tin ngữ nghĩa cốt lõi quyết định khả năng hiểu của mô hình.
-- **Xử lý Teencode và Hàm ý mỉa mai:**
-  - *"thầy dạy hơi nhanh nhma vẫn ok, sv dễ hiểu"* -> **Tích cực (99,50%)** (sau khi sửa regex chuẩn hóa cả các từ viết tắt dính dấu câu như `ok,`)
-  - *"Giảng viên dạy hay quá, hay đến mức cả lớp ngủ gật hết."* -> **Tiêu cực (98,11%)** — Cơ chế Self-Attention hai chiều bắt đúng sự tương phản ngữ nghĩa giữa hai vế câu thay vì bị đánh lừa bởi từ khóa tích cực.
-- **Phân tích lỗi (Error Analysis):** Các mẫu dự đoán sai tự tin nhất (`>99,4%`) chủ yếu đến từ hai nguyên nhân: (1) **Nhiễu nhãn gốc** trong bộ dữ liệu UIT-VSFC (câu khen rõ ràng nhưng bị gán nhầm nhãn *Tiêu cực* khi khảo sát) và (2) **Ranh giới mờ** giữa *Trung tính* và *Tích cực* ở các nhận xét khen nhẹ (*"thầy dạy ổn"*, *"nói dễ nghe"*).
+  - Ngược lại, với **PhoBERT** (được tiền huấn luyện trên văn bản đã tách từ), ngay cả khi fine-tune riêng công bằng cho từng cấu hình, bản **có tách từ** vẫn vượt bản **không tách từ** (**+0,31%** Accuracy và **+0,30%** Macro-F1).
+- **Độ nhạy cảm với dấu thanh:** Khi loại bỏ dấu thanh tiếng Việt trên tập Test, Accuracy của PhoBERT giảm mạnh từ **93,71% xuống 78,90%** (Macro-F1 giảm từ `0.8256` xuống `0.6539`), khẳng định hệ thống dấu thanh mang thông tin ngữ nghĩa cốt lõi quyết định khả năng hiểu của mô hình.
+- **Xử lý Teencode và Hạn chế với Hàm ý mỉa mai (Sarcasm):**
+  - *"thầy dạy hơi nhanh nhma vẫn ok, sv dễ hiểu"* -> **Tích cực (99,46%)** — Bộ từ điển chuẩn hóa teencode xử lý tốt các từ viết tắt dính dấu câu như `nhma`, `ok,`, `sv`.
+  - *"Giảng viên dạy hay quá, hay đến mức cả lớp ngủ gật hết."* -> **Tích cực (98,28%)** *(Dự đoán sai, nhãn thực tế: Tiêu cực)* — Cho thấy hạn chế của mô hình khi gặp cấu trúc khen ngược/mỉa mai: bị chi phối mạnh bởi cụm từ khóa tích cực ở vế đầu (*"dạy hay quá"*) mà chưa suy luận được hệ quả tiêu cực ở vế sau (*"cả lớp ngủ gật hết"*).
+- **Phân tích lỗi (Error Analysis):** Các mẫu dự đoán sai tự tin nhất chủ yếu đến từ hai nguyên nhân: (1) **Nhiễu nhãn gốc** trong bộ dữ liệu UIT-VSFC (câu khen rõ ràng nhưng bị gán nhầm nhãn *Tiêu cực* khi khảo sát) và (2) **Ranh giới mờ** giữa *Trung tính* và *Tích cực* ở các nhận xét khen nhẹ (*"thầy dạy ổn"*, *"nói dễ nghe"*).
 
 ---
 
