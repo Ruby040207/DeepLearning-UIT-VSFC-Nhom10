@@ -3,8 +3,9 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![HuggingFace](https://img.shields.io/badge/HuggingFace-Transformers-ffcc00?logo=huggingface&logoColor=black)](https://huggingface.co/)
-[![Datasets](https://img.shields.io/badge/Datasets-UIT--VSFC%20%7C%20UIT--ViSFD%20%7C%20VLSP-green)](https://huggingface.co/)
-
+[![Dataset](https://img.shields.io/badge/Dataset-UIT--VSFC-green)](https://huggingface.co/datasets/uitnlp/vietnamese_students_feedback)
+[![Dataset](https://img.shields.io/badge/Dataset-UIT--ViSFD-teal)](https://huggingface.co/datasets/visolex/ViSFD)
+[![Dataset](https://img.shields.io/badge/Dataset-VLSP%202018-brightgreen)](https://huggingface.co/datasets/visolex/VLSP2018-ABSA-Restaurant)
 > **Bài tập lớn học phần:** Học sâu (Deep Learning)  
 > **Nhóm thực hiện:** Nhóm 10
 
