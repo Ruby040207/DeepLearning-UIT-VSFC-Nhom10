@@ -180,5 +180,5 @@ Mở các notebook trong thư mục `notebooks/` trên VS Code hoặc Google Col
 
 | STT | Họ và tên | Mã sinh viên | Vai trò & Đóng góp |
 | :---: | :--- | :---: | :--- |
-| 1 | **Quách Lê Hồng Ngọc** | `24022419` | Xây dựng pipeline tiền xử lý, huấn luyện mô hình & phân tích lỗi |
+| 1 | **Quách Lê Hồng Ngọc** | `24022419` | Thiết kế kiến trúc mã nguồn, xây dựng pipeline tiền xử lý, huấn luyện mô hình trên 3 bộ dữ liệu, phân tích lỗi & quản lý GitHub |
 | 2 | **Nguyễn Lê Nam Sơn** | `24022443` | Thiết kế thực nghiệm, tổng hợp kết quả, viết báo cáo LaTeX & slide |
