@@ -1,4 +1,4 @@
-# Phân tích Cảm xúc Tiếng Việt Đa Miền trên 3 Bộ dữ liệu (UIT-VSFC - UIT-ViSFD - VLSP Sentiment)
+# Phân tích Cảm xúc Tiếng Việt Đa Miền trên 3 Bộ dữ liệu (UIT-VSFC, UIT-ViSFD & VLSP Sentiment)
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c?logo=pytorch&logoColor=white)](https://pytorch.org/)
