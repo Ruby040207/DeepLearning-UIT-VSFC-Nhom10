@@ -106,9 +106,10 @@ Toàn bộ 3 bộ dữ liệu đều được quy đổi về hệ 3 nhãn cảm
 | TF-IDF + Logistic Regression | Có tách từ (`pyvi`) | 0.8913 | 0.6496 | 0.9087 | 0.1209 | 0.9193 |
 | BiLSTM (2 tầng + Pooling, fastText) | Không tách từ | 0.9024 | 0.7667 | 0.9194 | 0.4585 | 0.9223 |
 | BiLSTM (2 tầng + Pooling, fastText) | Có tách từ (`pyvi`) | 0.8980 | 0.7497 | 0.9144 | 0.4125 | 0.9224 |
-| **PhoBERT (`phobert-base-v2`)** | **Fine-tune & Test có tách từ (`pyvi`)** | **0.9371** | **0.8256** | **0.9541** | **0.5693** | **0.9535** |
-| PhoBERT (`phobert-base-v2`) | Fine-tune & Test không tách từ | 0.9340 | 0.8226 | 0.9482 | 0.5663 | 0.9534 |
-| PhoBERT (`phobert-base-v2`) | Văn bản không dấu (bản tách từ) | 0.7890 | 0.6539 | 0.8085 | 0.2967 | 0.8566 |
+| **PhoBERT (`phobert-base-v2`)** | **Fine-tune & Test có tách từ (`pyvi`)** | **0.9337** | **0.8132** | **0.9506** | **0.5385** | **0.9506** |
+| PhoBERT (`phobert-base-v2`) | Fine-tune & Test không tách từ | 0.9258 | 0.8082 | 0.9399 | 0.5382 | 0.9466 |
+| PhoBERT (`phobert-base-v2`) | Train có tách từ $\rightarrow$ Test không tách từ | 0.9157 | 0.7871 | 0.9337 | 0.4925 | 0.9350 |
+| PhoBERT (`phobert-base-v2`) | Văn bản không dấu (bản tách từ) | 0.6794 | 0.5631 | 0.7551 | 0.3014 | 0.6329 |
 
 ### 5.2. Kết quả trên bộ dữ liệu UIT-ViSFD (Tập Test: 2.225 mẫu, `max_len=128`)
 
